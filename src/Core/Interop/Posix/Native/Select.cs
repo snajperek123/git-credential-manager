@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using Microsoft.Win32.SafeHandles;
 
 namespace GitCredentialManager.Interop.Posix.Native;
 
@@ -27,14 +26,12 @@ public static class Select
     private static extern int select(int nfds, byte[] readfds, byte[] writefds, byte[] exceptfds, ref Timeval timeout);
 
     /// <summary>
-    /// Wait until <paramref name="handle"/> is readable or <paramref name="timeoutMs"/>
+    /// Wait until <paramref name="fd"/> is readable or <paramref name="timeoutMs"/>
     /// elapses. A timeout of <c>0</c> polls without blocking.
     /// </summary>
     /// <returns>True if the descriptor is readable; false on timeout or error.</returns>
-    public static bool WaitReadable(SafeFileHandle handle, int timeoutMs)
+    public static bool WaitReadable(int fd, int timeoutMs)
     {
-        int fd = handle.DangerousGetHandle().ToInt32();
-
         byte[] readfds = new byte[FdSetSizeBytes];
         readfds[fd / 8] |= (byte)(1 << (fd % 8));
 

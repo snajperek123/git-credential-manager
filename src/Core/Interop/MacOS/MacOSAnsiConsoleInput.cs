@@ -1,17 +1,19 @@
 using System;
 using GitCredentialManager.Interop.MacOS.Native;
 using GitCredentialManager.Interop.Posix;
-using Microsoft.Win32.SafeHandles;
+using GitCredentialManager.Interop.Posix.Native;
 
 namespace GitCredentialManager.Interop.MacOS;
 
 /// <summary>
 /// macOS-specific <see cref="PosixAnsiConsoleInput"/> — supplies the raw-mode
-/// termios manipulation against macOS's <see cref="TermiosAttributes"/> struct.
+/// termios manipulation against macOS's <see cref="termios_MacOS"/> struct.
 /// </summary>
 public sealed class MacOSAnsiConsoleInput : PosixAnsiConsoleInput
 {
-    protected override IDisposable EnterRawMode(SafeFileHandle fd)
+    public MacOSAnsiConsoleInput() { }
+
+    protected override IDisposable EnterRawMode(PosixFileDescriptor fd)
     {
         return new RawModeContext(fd);
     }
@@ -19,14 +21,14 @@ public sealed class MacOSAnsiConsoleInput : PosixAnsiConsoleInput
     private sealed class RawModeContext : IDisposable
     {
         private readonly int _fd;
-        private TermiosAttributes _original;
+        private termios_MacOS _original;
         private bool _isDisposed;
 
-        public RawModeContext(SafeFileHandle fd)
+        public RawModeContext(int fd)
         {
-            _fd = fd.DangerousGetHandle().ToInt32();
+            _fd = fd;
 
-            if (Termios.tcgetattr(_fd, out TermiosAttributes t) != 0)
+            if (Termios_MacOS.tcgetattr(_fd, out termios_MacOS t) != 0)
             {
                 throw new System.IO.IOException("Failed to read initial terminal settings.");
             }
@@ -47,7 +49,7 @@ public sealed class MacOSAnsiConsoleInput : PosixAnsiConsoleInput
             // hanging the next read.
             t.c_lflag &= ~(LocalFlags.ECHO | LocalFlags.ICANON | LocalFlags.ISIG);
 
-            if (Termios.tcsetattr(_fd, SetActionFlags.TCSANOW, ref t) != 0)
+            if (Termios_MacOS.tcsetattr(_fd, SetActionFlags.TCSANOW, ref t) != 0)
             {
                 throw new System.IO.IOException("Failed to enter raw terminal mode.");
             }
@@ -56,7 +58,7 @@ public sealed class MacOSAnsiConsoleInput : PosixAnsiConsoleInput
         public void Dispose()
         {
             if (_isDisposed) return;
-            Termios.tcsetattr(_fd, SetActionFlags.TCSANOW, ref _original);
+            Termios_MacOS.tcsetattr(_fd, SetActionFlags.TCSANOW, ref _original);
             _isDisposed = true;
         }
     }
